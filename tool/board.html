@@ -135,7 +135,7 @@ mark.q{background:color-mix(in srgb,#f08c00 30%,transparent);color:inherit;borde
 <script>
 const ENC = /*ENC*/null;
 const REVIEW_URL = /*REVIEW_URL*/'';
-let DATA = null;
+let DATA = null, KEY = '';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sname = slug => slug === 'hub' ? 'Class 1–12 parent playbooks' : ((DATA.schools.find(s => s.slug === slug) || {}).name || slug);
@@ -198,7 +198,7 @@ async function doLogin(){
   try {
     const r = await api(body);
     if (!r.ok){ $('lerr').textContent = r.error; return; }
-    DATA = await unlock(r.key);
+    DATA = await unlock(r.key); KEY = r.key;
     ME = {token:r.token, name:r.name, email:r.email};
     ls('gemsEmail', email); ls('gemsSession', JSON.stringify({...ME, key:r.key, at:Date.now()}));
     SIGNUP = false; start();
@@ -206,13 +206,13 @@ async function doLogin(){
 }
 function logout(expired){
   if (ME && !expired) api({op:'logout', token:ME.token}).catch(() => {});
-  ME = null; DATA = null; REVIEWS = []; ls('gemsSession', null); close(); loginForm(expired ? 'Your login has expired. Please sign in again.' : '');
+  ME = null; DATA = null; KEY = ''; REVIEWS = []; ls('gemsSession', null); close(); loginForm(expired ? 'Your login has expired. Please sign in again.' : '');
 }
 async function resume(){
   try {
     const s = JSON.parse(ls('gemsSession') || 'null');
     if (!s || Date.now() - s.at > 6 * 3600 * 1000) return false;
-    DATA = await unlock(s.key); ME = {token:s.token, name:s.name, email:s.email}; return true;
+    DATA = await unlock(s.key); KEY = s.key; ME = {token:s.token, name:s.name, email:s.email}; return true;
   } catch(e){ return false; }
 }
 
@@ -327,9 +327,9 @@ function link(text, url){
 // photos are stored encrypted next to the page; unlock them with the same key as the posts
 const PICS = {};
 async function showPics(){
-  const s = JSON.parse(ls('gemsSession') || 'null'); if (!s) return;
+  if (!KEY) return;
   const hex = h => new Uint8Array(h.match(/../g).map(b => parseInt(b, 16)));
-  const key = await crypto.subtle.importKey('raw', hex(s.key), {name:'AES-CBC'}, false, ['decrypt']);
+  const key = await crypto.subtle.importKey('raw', hex(KEY), {name:'AES-CBC'}, false, ['decrypt']);
   for (const img of document.querySelectorAll('img[data-enc]')){
     const fid = img.dataset.enc, loc = DATA.images[fid];
     try {
