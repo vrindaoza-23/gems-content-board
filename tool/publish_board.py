@@ -132,7 +132,9 @@ def push():
     if subprocess.run(['git', 'diff', '--cached', '--quiet'], cwd=SITE).returncode == 0:
         print('no changes'); return
     sh('git', 'commit', '-m', f'Board update {time.strftime("%Y-%m-%d %H:%M")}')
-    sh('git', 'push', '-u', 'origin', 'main')
+    # use the gh CLI login; the keychain helper can hang waiting for a password prompt (29 Nov 2026)
+    os.environ['GIT_TERMINAL_PROMPT'] = '0'
+    sh('git', '-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential', 'push', '-u', 'origin', 'main')
     print(f'pushed -> https://github.com/{REPO} (Pages link works once the repo is public with Pages on)')
 
 
